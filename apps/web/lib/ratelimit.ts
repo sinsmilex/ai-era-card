@@ -2,7 +2,9 @@ import { createHash } from "node:crypto";
 import type { Ratelimit } from "@upstash/ratelimit";
 
 // Upstash-backed rate limiting when configured; otherwise an in-memory
-// fallback (fine for local dev, resets on cold start in serverless).
+// fallback (fine for local dev, resets on cold start in serverless). The same
+// fallback applies when Upstash is unreachable, so an outage there can't take
+// snapshot uploads down with it.
 // Two independent namespaces: snapshot minting (tight) and click tracking
 // (generous) — so ordinary clicks can never consume a visitor's ability to
 // mint a card.
@@ -57,10 +59,14 @@ export function hashIp(ip: string): string {
 }
 
 async function check(ns: Namespace, ipHash: string): Promise<boolean> {
-  const limiter = await getLimiter(ns);
-  if (limiter) {
-    const { success } = await limiter.limit(ipHash);
-    return success;
+  try {
+    const limiter = await getLimiter(ns);
+    if (limiter) {
+      const { success } = await limiter.limit(ipHash);
+      return success;
+    }
+  } catch (e) {
+    console.error("Upstash rate limit failed, using in-memory fallback", e);
   }
   const now = Date.now();
   const hits = (ns.memory.get(ipHash) ?? []).filter((t) => now - t < WINDOW_MS);
