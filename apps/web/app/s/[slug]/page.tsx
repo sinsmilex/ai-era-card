@@ -6,6 +6,7 @@ import { getStore } from "@/lib/db";
 import { track } from "@/lib/track";
 import { appUrl, fmtTokens } from "@/lib/format";
 import { eraPalette, eraRank, linkedInShareLine } from "@/lib/eraRank";
+import { standingFor } from "@/lib/standing";
 import { StatsCard } from "@/components/StatsCard";
 import { sourceLabels } from "@/lib/sourceStats";
 import { CopyLinkButton } from "@/components/CopyLinkButton";
@@ -64,7 +65,10 @@ export default async function CardPage({ params }: Props) {
           "var(--font-card-mono), ui-monospace, 'Cascadia Code', Consolas, monospace",
       }}
     >
-      <StatsCard payload={rec.payload} />
+      <StatsCard
+        payload={rec.payload}
+        standing={await standingFor(rec.payload.aggregate.totalTokens)}
+      />
 
       <MakeOwnButton accent={palette.accent} bg={palette.bg} />
 

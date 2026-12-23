@@ -8,8 +8,8 @@ import { z } from "zod";
 export const SCHEMA_VERSION = 1;
 
 export const LIMITS = {
-  maxTotalTokens: 1e11,
-  maxCostUsd: 100_000,
+  maxTotalTokens: 1e13, // the largest public total is ~6.5T
+  maxCostUsd: 10_000_000,
   maxModels: 50,
   maxModelNameLength: 80,
   maxHandleLength: 40,
@@ -112,6 +112,9 @@ export const snapshotPayloadSchema = z
         "at least one source is required"
       ),
     aggregate: aggregateSchema,
+    // Random number that fixes the owner's castle layout across cards. It
+    // carries no information, but it does link cards from the same machine.
+    castleSeed: z.number().int().min(0).max(0xffff_ffff_ffff).optional(),
     display: z.object({
       handle: z
         .string()
@@ -130,10 +133,22 @@ export type Aggregate = z.infer<typeof aggregateSchema>;
 export type SnapshotPayload = z.infer<typeof snapshotPayloadSchema>;
 
 export {
-  ERA_RANKS,
+  ERAS,
+  LEVEL_NAMES,
+  MAX_LEVEL,
+  levelThreshold,
+  eraName,
   eraRankBand,
   eraRankTitle,
   type EraRankBand,
 } from "./ranks";
+
+export {
+  CASTLE_COLUMNS,
+  CASTLE_ROWS,
+  CASTLE_TONES,
+  buildCastle,
+  paletteIndex,
+} from "./castle";
 
 export { buildShareCaption } from "./shareCaption";

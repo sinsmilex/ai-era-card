@@ -87,6 +87,23 @@ export class PgStore implements SnapshotStore {
     );
   }
 
+  async getStanding(totalTokens: number) {
+    // One person, one vote: cards are grouped by castle seed (or, for cards
+    // without one, the daily IP hash) and only the latest of each counts.
+    const res = await this.pool.query(
+      `WITH latest AS (
+         SELECT DISTINCT ON (COALESCE(payload->>'castleSeed', ip_hash, slug)) total_tokens
+         FROM snapshots
+         ORDER BY COALESCE(payload->>'castleSeed', ip_hash, slug), created_at DESC
+       )
+       SELECT count(*)::int AS owners,
+              (count(*) FILTER (WHERE total_tokens > $1))::int AS above
+       FROM latest`,
+      [totalTokens]
+    );
+    return { owners: res.rows[0].owners, above: res.rows[0].above };
+  }
+
   async getStats(): Promise<StatsSummary> {
     const [cards, cards7d, surfaces, referers, byDay] = await Promise.all([
       this.pool.query(`SELECT count(*)::int AS n FROM snapshots`),

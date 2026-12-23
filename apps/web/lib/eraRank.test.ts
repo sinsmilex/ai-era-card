@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { SnapshotPayload } from "@aieracard/schema";
+import {
+  LEVEL_NAMES,
+  levelThreshold,
+  snapshotPayloadSchema,
+  type SnapshotPayload,
+} from "@aieracard/schema";
 import { eraMilestones, eraPalette, eraRank, linkedInShareLine } from "./eraRank";
-import { buildingBounds, buildBuilding } from "./mosaic";
+import { castleForPayload } from "./castleArt";
 
 function payload(tokens: number, extras: Partial<SnapshotPayload["aggregate"]> = {}): SnapshotPayload {
   return {
@@ -42,26 +47,19 @@ function payload(tokens: number, extras: Partial<SnapshotPayload["aggregate"]> =
 }
 
 describe("eraRank", () => {
-  it("keeps 1.5B in the mid-ladder Tower band", () => {
+  it("places 1.5B in the Timber Town era and names the next piece", () => {
     const r = eraRank(payload(1_500_000_000));
-    expect(r.level).toBe(4);
-    expect(r.name).toBe("Tower");
-    expect(r.title).toBe("TIER4 · TOWER");
-    expect(r.nextLabel).toContain("Citadel");
+    expect(r.title).toBe(`LVL ${r.level} · TIMBER TOWN`);
+    expect(r.nextLabel).toContain(LEVEL_NAMES[r.level]);
   });
 
-  it("assigns Foundry in the 150M–750M band", () => {
-    const r = eraRank(payload(200_000_000));
-    expect(r.level).toBe(3);
-    expect(r.name).toBe("Foundry");
-    expect(r.nextLabel).toContain("Tower");
-  });
-
-  it("reserves Apex for 100B+ token usage", () => {
-    const r = eraRank(payload(100_000_000_000));
-    expect(r.level).toBe(8);
-    expect(r.name).toBe("Apex");
-    expect(r.nextLabel).toBeNull();
+  it("covers levels 1 to 100 with rising thresholds", () => {
+    for (let level = 2; level <= 100; level++) {
+      expect(levelThreshold(level)).toBeGreaterThan(levelThreshold(level - 1));
+      expect(eraRank(payload(levelThreshold(level))).level).toBe(level);
+    }
+    expect(LEVEL_NAMES).toHaveLength(100);
+    expect(eraRank(payload(1_000_000_000_000)).nextLabel).toBeNull();
   });
 
   it("lists 1B club milestone", () => {
@@ -76,21 +74,16 @@ describe("eraRank", () => {
     expect(a.id).toBe(b.id);
   });
 
-  it("grows a deterministic soft-tile landmark with rank", () => {
-    const foundation = buildBuilding(payload(1_000_000));
-    const apex = buildBuilding(payload(100_000_000_000));
-    expect(buildBuilding(payload(1_000_000))).toEqual(foundation);
-    const foundationBounds = buildingBounds(foundation);
-    const apexBounds = buildingBounds(apex);
-    expect(apexBounds.maxY - apexBounds.minY).toBeGreaterThan(
-      foundationBounds.maxY - foundationBounds.minY
-    );
-    expect(apex.length).toBeGreaterThan(foundation.length);
+  it("keeps the same castle for the same owner and differs between owners", () => {
+    const mine = { ...payload(1_500_000_000), castleSeed: 1 };
+    expect(castleForPayload(mine)).toBe(castleForPayload(mine));
+    expect(castleForPayload(mine)).not.toBe(castleForPayload({ ...mine, castleSeed: 2 }));
+    expect(snapshotPayloadSchema.safeParse(mine).success).toBe(true);
   });
 
   it("builds a calm LinkedIn summary with known compute", () => {
     const line = linkedInShareLine(payload(1_500_000_000), "https://example.com/s/test");
-    expect(line).toContain("TIER4 · TOWER");
+    expect(line).toContain("· TIMBER TOWN");
     expect(line).toContain("1.5B tokens");
     expect(line).toContain("50 active days");
     expect(line).toContain("$100 compute");

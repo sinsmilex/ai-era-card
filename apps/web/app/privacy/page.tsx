@@ -21,6 +21,11 @@ export default function Privacy() {
         <li>active-day counts, streaks, first/last activity dates</li>
         <li>canonical model ids (e.g. <code>claude-opus-4-8</code>)</li>
         <li>an optional display name you type yourself</li>
+        <li>
+          <code>castleSeed</code>, a random number that keeps your city the
+          same between cards. It says nothing about you, but it does link cards
+          made on the same machine, and lets the ranking count you once
+        </li>
       </ul>
       <p style={{ color: "#c9d1d9" }}>
         The schema cannot represent prompts, code, file paths, project names,

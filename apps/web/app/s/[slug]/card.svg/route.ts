@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getStore } from "@/lib/db";
 import { track } from "@/lib/track";
-import { buildBuilding, buildingBounds } from "@/lib/mosaic";
+import { standingFor } from "@/lib/standing";
+import { castleForPayload } from "@/lib/castleArt";
 import { eraPalette, eraRank } from "@/lib/eraRank";
 import { appUrl, fmtMonthYear, fmtTokens } from "@/lib/format";
 
@@ -43,28 +44,21 @@ export async function GET(
   const a = p.aggregate;
   const palette = eraPalette(p);
   const rank = eraRank(p);
+  const standing = await standingFor(a.totalTokens);
+  const title = standing.label ? `${rank.title} · ${standing.label}` : rank.title;
   const host = appUrl().replace(/^https?:\/\//, "");
   const handle = p.display.handle ? ` · ${esc(p.display.handle)}` : "";
 
-  // Territory building, bottom-right, same geometry as the card.
-  const CELL = 15;
-  const blocks = buildBuilding(p);
-  const b = buildingBounds(blocks);
-  const bw = (b.maxX - b.minX + 1) * CELL;
-  const bh = (b.maxY - b.minY + 1) * CELL;
-  const bx = W - 26 - bw;
-  const by = H - 30 - bh;
-  const building = blocks
-    .map(
-      (bl) =>
-        `<rect x="${bx + (bl.x - b.minX) * CELL}" y="${by + (bl.y - b.minY) * CELL}" width="${CELL - 4}" height="${CELL - 4}" rx="2" fill="${bl.color}"/>`
-    )
-    .join("");
+  // The castle as a nested SVG on the right-hand side.
+  const castle = castleForPayload(p, standing.prestige).replace(
+    / width="\d+" height="\d+">/,
+    ` x="405" y="20" width="219" height="154">`
+  );
 
   // Rank pill after the header line.
   const headerText = `AI ERA CARD${handle}`;
   const pillX = 28 + headerText.length * 8.2 + 14;
-  const pillW = rank.title.length * 7.4 + 20;
+  const pillW = title.length * 7.4 + 20;
 
   const metrics = [
     { v: String(a.totalActiveDays), l: "active days" },
@@ -80,12 +74,12 @@ export async function GET(
     })
     .join("");
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="AI Era Card: ${rank.title}, ${fmtTokens(a.totalTokens)} tokens">
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="AI Era Card: ${title}, ${fmtTokens(a.totalTokens)} tokens">
   <rect width="${W}" height="${H}" rx="14" fill="${palette.bg}"/>
-  ${building}
+  ${castle}
   <text x="28" y="39" font-family="${MONO}" font-size="11" letter-spacing="2" fill="${palette.muted}">${esc(headerText)}</text>
   <rect x="${pillX}" y="26" width="${pillW}" height="19" rx="9.5" fill="${palette.accent}"/>
-  <text x="${pillX + pillW / 2}" y="39" text-anchor="middle" font-family="${MONO}" font-size="11" font-weight="700" fill="${palette.bg}">${esc(rank.title)}</text>
+  <text x="${pillX + pillW / 2}" y="39" text-anchor="middle" font-family="${MONO}" font-size="11" font-weight="700" fill="${palette.bg}">${esc(title)}</text>
   <text x="28" y="88" font-family="${MONO}" font-size="42" font-weight="600" fill="${palette.ink}">${fmtTokens(a.totalTokens)}</text>
   <text x="28" y="112" font-family="${SANS}" font-size="13" fill="${palette.muted}">tokens processed · since ${esc(fmtMonthYear(a.firstActivityDate))}</text>
   ${metrics}

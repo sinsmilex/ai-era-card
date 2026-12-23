@@ -1,4 +1,12 @@
-import { ERA_RANKS, type SnapshotPayload } from "@aieracard/schema";
+import {
+  LEVEL_NAMES,
+  MAX_LEVEL,
+  eraRankBand,
+  eraRankTitle,
+  levelThreshold,
+  paletteIndex,
+  type SnapshotPayload,
+} from "@aieracard/schema";
 import { fmtTokens, fmtUsd } from "./format";
 
 // Status bands earned from real aggregates — not XP, quests, or daily login.
@@ -27,15 +35,9 @@ export interface EraPalette {
   accent: string;
   accentSoft: string;
   glow: string;
-  mosaicActive: string[];
-  mosaicIdle: string[];
 }
 
-// All-time context tokens, including cache tokens when a source reports them.
-// The band table itself lives in @aieracard/schema (ERA_RANKS) — the one
-// canonical ladder shared with the CLI card and the share caption.
-const RANKS = ERA_RANKS;
-
+// Order matches the tone sets in @aieracard/schema.
 const PALETTES: EraPalette[] = [
   {
     id: "tide",
@@ -46,8 +48,6 @@ const PALETTES: EraPalette[] = [
     accent: "#3dcaa4",
     accentSoft: "#1a3d34",
     glow: "rgba(61, 202, 164, 0.22)",
-    mosaicActive: ["#1D9E75", "#5DCAA5", "#2dd4a8", "#0f766e"],
-    mosaicIdle: ["#1a2226", "#243036"],
   },
   {
     id: "ember",
@@ -58,8 +58,6 @@ const PALETTES: EraPalette[] = [
     accent: "#e8a35c",
     accentSoft: "#3d2a18",
     glow: "rgba(232, 163, 92, 0.2)",
-    mosaicActive: ["#c4783a", "#e8a35c", "#f0c080", "#9a5520"],
-    mosaicIdle: ["#221a14", "#2e241c"],
   },
   {
     id: "signal",
@@ -70,8 +68,6 @@ const PALETTES: EraPalette[] = [
     accent: "#7c8cff",
     accentSoft: "#222848",
     glow: "rgba(124, 140, 255, 0.22)",
-    mosaicActive: ["#534AB7", "#7F77DD", "#7c8cff", "#a5b0ff"],
-    mosaicIdle: ["#1a1e2a", "#252a3a"],
   },
   {
     id: "forge",
@@ -82,59 +78,29 @@ const PALETTES: EraPalette[] = [
     accent: "#d478a8",
     accentSoft: "#3a2030",
     glow: "rgba(212, 120, 168, 0.2)",
-    mosaicActive: ["#b85a8a", "#d478a8", "#e8a0c4", "#8a3d68"],
-    mosaicIdle: ["#221c22", "#2e2630"],
   },
 ];
 
-function seedFromPayload(p: SnapshotPayload): number {
-  const a = p.aggregate;
-  return (
-    ((a.totalTokens % 1_000_003) * 31 +
-      a.totalActiveDays * 7 +
-      a.distinctModels.length * 131 +
-      a.longestStreakDays * 17) >>>
-    0
-  );
-}
-
 export function eraPalette(payload: SnapshotPayload): EraPalette {
-  return PALETTES[seedFromPayload(payload) % PALETTES.length];
+  return PALETTES[paletteIndex(payload)];
 }
 
+// All-time context tokens, including cache tokens when a source reports them.
+// The ladder itself lives in @aieracard/schema.
 export function eraRank(payload: SnapshotPayload): EraRank {
   const tokens = payload.aggregate.totalTokens;
-  let current = RANKS[0];
-  let next: (typeof RANKS)[number] | null = RANKS[1] ?? null;
-  for (let i = 0; i < RANKS.length; i++) {
-    if (tokens >= RANKS[i].minTokens) {
-      current = RANKS[i];
-      next = RANKS[i + 1] ?? null;
-    }
-  }
-  let progressToNext = 1;
-  if (next) {
-    const span = next.minTokens - current.minTokens;
-    progressToNext = Math.min(
-      1,
-      Math.max(0, (tokens - current.minTokens) / span)
-    );
-  }
+  const { level, name, minTokens } = eraRankBand(tokens);
+  const next = level < MAX_LEVEL ? levelThreshold(level + 1) : null;
   return {
-    level: current.level,
-    name: current.name,
-    title: `TIER${current.level} · ${current.name.toUpperCase()}`,
-    nextLabel: next
-      ? `${fmtCompact(next.minTokens)} → ${next.name}`
-      : null,
-    progressToNext,
+    level,
+    name,
+    title: eraRankTitle(tokens),
+    // LEVEL_NAMES is zero-based, so index `level` is the next level's piece.
+    nextLabel: next ? `${fmtTokens(next)} → ${LEVEL_NAMES[level]}` : null,
+    progressToNext: next
+      ? Math.min(1, Math.max(0, (tokens - minTokens) / (next - minTokens)))
+      : 1,
   };
-}
-
-function fmtCompact(n: number): string {
-  if (n >= 1_000_000_000) return n / 1_000_000_000 + "B";
-  if (n >= 1_000_000) return n / 1_000_000 + "M";
-  return String(n);
 }
 
 // Whole days between two YYYY-MM-DD dates, inclusive of both endpoints.

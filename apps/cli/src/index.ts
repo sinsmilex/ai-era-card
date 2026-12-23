@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import { randomInt } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import * as p from "@clack/prompts";
 import {
@@ -291,6 +292,8 @@ Options:
     codex,
     handle,
   });
+  // Random once, then reused: it decides the shape of this user's city.
+  payload.castleSeed = baseline?.castleSeed ?? randomInt(0, 2 ** 48 - 1);
   const parsed = snapshotPayloadSchema.safeParse(payload);
   if (!parsed.success) {
     bail(`Internal error: payload failed schema validation:\n${parsed.error.message}`);
@@ -318,6 +321,10 @@ Options:
 
   // --- Preview: the exact bytes that would leave this machine ---
   const json = JSON.stringify(payload, null, 2);
+  p.log.info(
+    "castleSeed is a random number that keeps your city the same between cards.\n" +
+      "It says nothing about you, but it does link your cards to each other."
+  );
   p.log.step("This is EVERYTHING that will be uploaded — nothing else:");
   console.log(json);
 

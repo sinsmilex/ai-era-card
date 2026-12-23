@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { SnapshotPayload } from "@aieracard/schema";
-import { buildingBounds, buildBuilding } from "@/lib/mosaic";
+import { castleDataUri } from "@/lib/castleArt";
+import type { Standing } from "@/lib/standing";
 import { scaleEquivalents } from "@/lib/equivalents";
 import { eraMilestones, eraPalette, eraRank } from "@/lib/eraRank";
 import {
@@ -25,7 +26,7 @@ const SOURCE_COLORS: Record<SourceKey, string> = {
 };
 
 // Leaf component so the 5s rotation only re-renders this one text node —
-// not the whole card (mosaic, badges, metrics) on every tick.
+// not the whole card (city, badges, metrics) on every tick.
 function RotatingEquivalent({
   equivalents,
   fallback,
@@ -86,15 +87,22 @@ function RotatingEquivalent({
 
 export function StatsCard({
   payload,
+  standing,
 }: {
   payload: SnapshotPayload;
+  standing: Standing;
 }) {
   const a = payload.aggregate;
   const palette = eraPalette(payload);
   const rank = eraRank(payload);
-  const milestones = eraMilestones(payload);
-  const building = buildBuilding(payload);
-  const buildingBoundary = buildingBounds(building);
+  // A business card, not a trophy wall: only the four rarest badges.
+  const milestones = eraMilestones(payload).slice(0, 4);
+  // Rotating captions and source filters re-render; the city does not change.
+  const castle = useMemo(
+    () => castleDataUri(payload, standing.prestige),
+    [payload, standing.prestige]
+  );
+  const title = standing.label ? `${rank.title} · ${standing.label}` : rank.title;
 
   // Interactive source filter: click a source chip to view that source
   // alone; click again (or "All") to return to the aggregate.
@@ -160,7 +168,6 @@ export function StatsCard({
         color: palette.ink,
       }}
     >
-      {/* Deterministic personal territory landmark. */}
       <div
         aria-hidden
         style={{
@@ -171,31 +178,13 @@ export function StatsCard({
           pointerEvents: "none",
         }}
       />
-      <div
-        aria-hidden
-        style={{
-          position: "absolute",
-          right: 36,
-          top: 32,
-          opacity: 0.9,
-        }}
-      >
-        {building.map((block, i) => (
-          <div
-            key={i}
-            style={{
-              position: "absolute",
-              left: (block.x - buildingBoundary.maxX) * 18 - 14,
-              top: (block.y - buildingBoundary.minY) * 18,
-              width: 14,
-              height: 14,
-              borderRadius: 3,
-              background: block.color,
-            }}
-          />
-        ))}
-      </div>
-
+      {/* The personal city sits top-right; on narrow screens it takes its own row. */}
+      <style>{`
+        .card-castle { position: absolute; right: -8px; top: -20px; width: 300px; }
+        @media (max-width: 639px) {
+          .card-castle { position: static; display: block; width: 100%; margin-bottom: 18px; }
+        }
+      `}</style>
       <div style={{ position: "relative", zIndex: 1 }}>
         <div
           style={{
@@ -227,9 +216,12 @@ export function StatsCard({
               fontWeight: 600,
             }}
           >
-            {view ? `${view.label} only` : rank.title}
+            {view ? `${view.label} only` : title}
           </span>
         </div>
+
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="card-castle" src={castle} alt={`City, ${rank.title}`} />
 
         <div
           style={{
@@ -262,7 +254,7 @@ export function StatsCard({
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+            gridTemplateColumns: "repeat(auto-fit, minmax(118px, 1fr))",
             gap: 10,
             marginBottom: 22,
           }}
@@ -451,7 +443,7 @@ export function StatsCard({
                 marginBottom: 6,
               }}
             >
-              <span>Next rank</span>
+              <span>Next level</span>
               <span>{rank.nextLabel}</span>
             </div>
             <div

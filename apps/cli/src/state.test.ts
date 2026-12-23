@@ -83,8 +83,8 @@ describe("compareBaseline", () => {
   it("announces a crossed tier only when the tier changed", () => {
     const base = baselineFromPayload(payload(100_000_000));
     const crossed = compareBaseline(base, payload(800_000_000), rankTitleFor);
-    expect(crossed.comparable && crossed.crossedRank).toBe("TIER4 · TOWER");
-    const same = compareBaseline(base, payload(120_000_000), rankTitleFor);
+    expect(crossed.comparable && crossed.crossedRank).toBe("LVL 10 · CAMP");
+    const same = compareBaseline(base, payload(101_000_000), rankTitleFor);
     expect(same.comparable && same.crossedRank).toBeNull();
   });
 

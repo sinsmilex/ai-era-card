@@ -15,6 +15,7 @@ export interface BaselineState {
   savedAt: string; // the previous card's generatedAt (YYYY-MM-DD)
   sources: string[]; // sorted source keys enabled on the previous card
   aggregate: SnapshotPayload["aggregate"];
+  castleSeed?: number; // keeps the same castle from card to card
 }
 
 export type BaselineDelta =
@@ -78,6 +79,7 @@ export function baselineFromPayload(payload: SnapshotPayload): BaselineState {
     savedAt: payload.generatedAt,
     sources: sourceKeys(payload),
     aggregate: payload.aggregate,
+    ...(payload.castleSeed != null ? { castleSeed: payload.castleSeed } : {}),
   };
 }
 

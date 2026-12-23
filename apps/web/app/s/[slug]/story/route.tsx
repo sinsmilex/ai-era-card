@@ -2,7 +2,8 @@ import { ImageResponse } from "next/og";
 import { NextRequest } from "next/server";
 import { getStore } from "@/lib/db";
 import { track } from "@/lib/track";
-import { buildBuilding, buildingBounds } from "@/lib/mosaic";
+import { standingFor } from "@/lib/standing";
+import { castleDataUri } from "@/lib/castleArt";
 import { scaleEquivalents } from "@/lib/equivalents";
 import { eraMilestones, eraPalette, eraRank } from "@/lib/eraRank";
 import {
@@ -35,16 +36,13 @@ export async function GET(
   const a = p.aggregate;
   const palette = eraPalette(p);
   const rank = eraRank(p);
+  const standing = await standingFor(a.totalTokens);
+  const title = standing.label ? `${rank.title} · ${standing.label}` : rank.title;
   // Fixed story layout — cap at the 4 rarest badges.
   const milestones = eraMilestones(p).slice(0, 4);
-  const blocks = buildBuilding(p);
-  const bounds = buildingBounds(blocks);
+  const castle = castleDataUri(p, standing.prestige);
   const host = appUrl().replace(/^https?:\/\//, "");
   const primaryEquivalent = scaleEquivalents(a.totalTokens)[0];
-
-  const CELL = 52;
-  const buildingW = (bounds.maxX - bounds.minX + 1) * CELL;
-  const buildingH = (bounds.maxY - bounds.minY + 1) * CELL;
 
   const metrics = [
     ...(a.totalCostUsd != null
@@ -64,7 +62,7 @@ export async function GET(
           display: "flex",
           flexDirection: "column",
           background: palette.bg,
-          padding: "110px 88px 90px",
+          padding: "90px 88px 70px",
           fontFamily: "monospace",
           color: palette.ink,
         }}
@@ -99,35 +97,18 @@ export async function GET(
               fontWeight: 700,
             }}
           >
-            {rank.title}
+            {title}
           </div>
         </div>
 
-        <div
-          style={{
-            display: "flex",
-            position: "relative",
-            width: buildingW,
-            height: buildingH,
-            marginTop: 70,
-          }}
-        >
-          {blocks.map((bl, i) => (
-            <div
-              key={i}
-              style={{
-                position: "absolute",
-                left: (bl.x - bounds.minX) * CELL,
-                top: (bl.y - bounds.minY) * CELL,
-                width: CELL - 8,
-                height: CELL - 8,
-                borderRadius: 9,
-                background: bl.color,
-                display: "flex",
-              }}
-            />
-          ))}
-        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={castle}
+          alt=""
+          width={804}
+          height={565}
+          style={{ marginTop: 40, alignSelf: "center" }}
+        />
 
         <div
           style={{
@@ -135,7 +116,7 @@ export async function GET(
             fontSize: 148,
             fontWeight: 700,
             lineHeight: 1,
-            marginTop: 70,
+            marginTop: 24,
             letterSpacing: -4,
           }}
         >
@@ -166,8 +147,8 @@ export async function GET(
           style={{
             display: "flex",
             flexDirection: "column",
-            gap: 24,
-            marginTop: 70,
+            gap: 14,
+            marginTop: 36,
           }}
         >
           {metrics.map((m) => (
@@ -179,7 +160,7 @@ export async function GET(
                 justifyContent: "space-between",
                 background: palette.panel,
                 borderRadius: 20,
-                padding: "30px 44px",
+                padding: "16px 44px",
                 border: `1px solid ${palette.accentSoft}`,
               }}
             >
@@ -197,7 +178,7 @@ export async function GET(
               display: "flex",
               fontSize: 30,
               color: palette.muted,
-              marginTop: 56,
+              marginTop: 28,
             }}
           >
             {milestones

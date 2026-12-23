@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SnapshotPayload } from "@aieracard/schema";
-import { renderTerminalMosaic, renderTextCard } from "./textCard.js";
+import { renderTextCard } from "./textCard.js";
+import { renderCastle } from "./castleAnsi.js";
 
 const payload: SnapshotPayload = {
   schemaVersion: 1,
@@ -38,24 +39,23 @@ const payload: SnapshotPayload = {
 };
 
 describe("renderTextCard", () => {
-  it("renders a deterministic 10-by-7 ASCII building in the top-right", () => {
-    const mosaic = renderTerminalMosaic(payload);
-
-    expect(mosaic).toHaveLength(7);
-    expect(mosaic.every((row) => row.length === 10)).toBe(true);
-    expect(mosaic.some((row) => /[.+#@]/.test(row))).toBe(true);
-    expect(renderTerminalMosaic(payload)).toEqual(mosaic);
+  it("draws the same castle for the same owner, in colour or without", () => {
+    const mine = { ...payload, castleSeed: 7 };
+    const plain = renderCastle(mine, false, 100);
+    expect(renderCastle(mine, false, 100)).toEqual(plain);
+    expect(plain.every((row) => [...row].length === 74)).toBe(true);
+    expect(plain.join("")).not.toContain("\x1b");
+    expect(renderCastle(mine, true, 100).join("")).toContain("\x1b[38;2;");
   });
 
   it("keeps every boxed line at a stable terminal width", () => {
-    const card = renderTextCard(payload);
-    const lines = card.split("\n");
+    const card = renderTextCard(payload, false);
+    const lines = card.split("\n").filter((line) => /^[┌│└]/.test(line));
 
     expect(lines).toHaveLength(10);
     expect(lines.every((line) => line.length === 66)).toBe(true);
     expect(card).toContain("AI ERA CARD · SinSmile");
-    expect(card).toContain("TIER4 · TOWER");
-    expect(card).toContain("@");
+    expect(card).toContain("LVL 18 · TIMBER TOWN");
   });
 
   it("does not compare OpenRouter's 30-day token window to all-time sources", () => {

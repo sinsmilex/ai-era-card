@@ -41,6 +41,25 @@ export class FileStore implements SnapshotStore {
     );
   }
 
+  async getStanding(totalTokens: number) {
+    const latest = new Map<string, { at: string; tokens: number }>();
+    const files = await readdir(DATA_DIR).catch(() => [] as string[]);
+    for (const f of files.filter((name) => name.endsWith(".json"))) {
+      try {
+        const rec = JSON.parse(await readFile(join(DATA_DIR, f), "utf8"));
+        const owner = String(rec.payload.castleSeed ?? rec.ipHash ?? rec.slug);
+        const seen = latest.get(owner);
+        if (!seen || rec.createdAt > seen.at) {
+          latest.set(owner, { at: rec.createdAt, tokens: rec.payload.aggregate.totalTokens });
+        }
+      } catch {
+        // unreadable snapshot — leave it out of the ranking
+      }
+    }
+    const above = [...latest.values()].filter((r) => r.tokens > totalTokens).length;
+    return { owners: latest.size, above };
+  }
+
   async getStats(): Promise<StatsSummary> {
     const now = Date.now();
     const DAY = 86_400_000;

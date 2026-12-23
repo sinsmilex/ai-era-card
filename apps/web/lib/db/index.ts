@@ -38,6 +38,8 @@ export interface SnapshotStore {
   getBySlug(slug: string): Promise<SnapshotRecord | null>;
   recordEvent(event: CardEvent): Promise<void>;
   getStats(): Promise<StatsSummary>;
+  /** Latest card per person: how many people, and how many spent more. */
+  getStanding(totalTokens: number): Promise<{ owners: number; above: number }>;
 }
 
 // Postgres (Neon) in production when DATABASE_URL is set; a local JSON file

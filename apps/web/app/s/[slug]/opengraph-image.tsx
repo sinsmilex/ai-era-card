@@ -2,7 +2,8 @@ import { ImageResponse } from "next/og";
 import { headers } from "next/headers";
 import { getStore } from "@/lib/db";
 import { track } from "@/lib/track";
-import { buildingBounds, buildBuilding } from "@/lib/mosaic";
+import { standingFor } from "@/lib/standing";
+import { castleDataUri } from "@/lib/castleArt";
 import { scaleEquivalents } from "@/lib/equivalents";
 import { eraMilestones, eraPalette, eraRank } from "@/lib/eraRank";
 import {
@@ -55,10 +56,11 @@ export default async function OgImage({
   const a = p.aggregate;
   const palette = eraPalette(p);
   const rank = eraRank(p);
+  const standing = await standingFor(a.totalTokens);
+  const title = standing.label ? `${rank.title} · ${standing.label}` : rank.title;
   // OG must land in one glance — cap at the 4 rarest badges.
   const milestones = eraMilestones(p).slice(0, 4);
-  const building = buildBuilding(p);
-  const buildingBoundary = buildingBounds(building);
+  const castle = castleDataUri(p, standing.prestige);
   const host = appUrl().replace(/^https?:\/\//, "");
   const primaryEquivalent = scaleEquivalents(a.totalTokens)[0];
 
@@ -86,31 +88,14 @@ export default async function OgImage({
           color: palette.ink,
         }}
       >
-        <div
-          style={{
-            position: "absolute",
-            right: 64,
-            top: 52,
-            display: "flex",
-            opacity: 0.95,
-          }}
-        >
-          {building.map((block, i) => (
-            <div
-              key={i}
-              style={{
-                position: "absolute",
-                left: (block.x - buildingBoundary.maxX) * 27 - 22,
-                top: (block.y - buildingBoundary.minY) * 27,
-                width: 22,
-                height: 22,
-                borderRadius: 4,
-                background: block.color,
-                display: "flex",
-              }}
-            />
-          ))}
-        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={castle}
+          alt=""
+          width={444}
+          height={312}
+          style={{ position: "absolute", right: 64, top: 44 }}
+        />
 
         <div
           style={{
@@ -143,7 +128,7 @@ export default async function OgImage({
               fontWeight: 700,
             }}
           >
-            {rank.title}
+            {title}
           </div>
         </div>
 

@@ -1,5 +1,5 @@
+import { renderCastle } from "./castleAnsi.js";
 import {
-  eraRankBand,
   eraRankTitle,
   type SnapshotPayload,
 } from "@aieracard/schema";
@@ -19,61 +19,10 @@ function fmtUsd(n: number): string {
  * canonical ladder in @aieracard/schema. */
 export const rankTitleFor = eraRankTitle;
 
-function mulberry32(seed: number) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+// Colour only for a real terminal that has not asked for none.
+const useColor = () => Boolean(process.stdout.isTTY) && !process.env.NO_COLOR;
 
-// A terminal-sized version of the soft, scattered web mosaic. The rank still
-// influences a compact central mass, but the surrounding texture keeps it
-// from reading as a rigid architectural tower.
-export function renderTerminalMosaic(payload: SnapshotPayload): string[] {
-  const width = 10;
-  const height = 7;
-  const { aggregate } = payload;
-  const rank = eraRankBand(aggregate.totalTokens);
-  const seed =
-    (aggregate.totalTokens % 1_000_003) * 31 +
-    aggregate.totalActiveDays * 7 +
-    aggregate.distinctModels.length * 131 +
-    aggregate.longestStreakDays * 17;
-  const random = mulberry32(seed);
-  const blocks = Array.from({ length: height }, () =>
-    Array.from({ length: width }, () => {
-      const brightness = random();
-      return brightness < 0.58 ? "." : brightness < 0.88 ? "+" : "#";
-    })
-  );
-  const buildingWidth = Math.min(width, 3 + rank.level);
-  const baseHeight = Math.min(height, rank.level + 1);
-  const left = Math.floor((width - buildingWidth) / 2);
-
-  for (let x = 0; x < buildingWidth; x++) {
-    const centerDistance = Math.abs(x - (buildingWidth - 1) / 2);
-    const shoulder = Math.floor(centerDistance / 1.8);
-    const variation = random() > 0.72 ? 1 : random() < 0.24 ? -1 : 0;
-    const columnHeight = Math.max(
-      1,
-      Math.min(height, baseHeight - shoulder + variation)
-    );
-
-    for (let floor = 0; floor < columnHeight; floor++) {
-      const brightness = random();
-      blocks[height - 1 - floor][left + x] =
-        brightness < 0.18 ? "." : brightness < 0.5 ? "+" : brightness < 0.82 ? "#" : "@";
-    }
-  }
-
-  return blocks.map((row) => row.join(""));
-}
-
-export function renderTextCard(payload: SnapshotPayload): string {
+export function renderTextCard(payload: SnapshotPayload, color = useColor()): string {
   const { aggregate, display, sources } = payload;
   const sourceNames = {
     claudeCode: "Claude Code",
@@ -100,8 +49,7 @@ export function renderTextCard(payload: SnapshotPayload): string {
       ? `${fmtUsd(aggregate.totalCostUsd)} compute`
       : "compute not reported";
   const innerWidth = 62;
-  const textWidth = 48;
-  const artwork = renderTerminalMosaic(payload);
+  const textWidth = 62;
   const stats = [
     `AI ERA CARD · ${display.handle || "anonymous"}`,
     eraRankTitle(aggregate.totalTokens),
@@ -114,12 +62,12 @@ export function renderTextCard(payload: SnapshotPayload): string {
       : `Usage: ${sourceBar}${primarySource ? ` ${primarySource.name} ${Math.round(primaryShare * 100)}%` : ""}`,
     "Self-reported · not a game score",
   ];
-  const line = (text: string, art = "") =>
-    `│ ${text.slice(0, textWidth).padEnd(textWidth)}  ${art.padEnd(10)}   │`;
+  const line = (text: string) => `│ ${text.slice(0, textWidth).padEnd(textWidth)} │`;
 
   return [
+    ...renderCastle(payload, color).map((row) => ` ${row}`),
     `┌${"─".repeat(innerWidth + 2)}┐`,
-    ...stats.map((stat, index) => line(stat, artwork[index])),
+    ...stats.map(line),
     `└${"─".repeat(innerWidth + 2)}┘`,
   ].join("\n");
 }
