@@ -48,7 +48,10 @@ export async function collectClaudeCode(
     const dirPath = join(projectsDir, dir);
     let files: string[];
     try {
-      files = (await readdir(dirPath)).filter((f) => f.endsWith(".jsonl"));
+      // Recursive: subagent transcripts sit in <session>/subagents/.
+      files = (await readdir(dirPath, { recursive: true })).filter((f) =>
+        f.endsWith(".jsonl")
+      );
     } catch {
       continue;
     }
@@ -129,7 +132,11 @@ export async function collectClaudeCode(
       cacheReadTokens: cacheRead,
       cacheCreationTokens: cacheCreation,
       totalTokens,
-      estimatedCostUsd: Math.round(costUsd * 100) / 100,
+      // Nothing priced means the cost is unknown, not $0.
+      estimatedCostUsd:
+        hasUnpricedModel && costUsd === 0
+          ? null
+          : Math.round(costUsd * 100) / 100,
       costConfidence: hasUnpricedModel ? "partial" : "estimated",
       sessionCount: sessions.size,
       projectCount: touchedProjects.size,

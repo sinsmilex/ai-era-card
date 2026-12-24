@@ -233,7 +233,11 @@ export async function collectCodex(
       cacheReadTokens: cacheRead,
       reasoningTokens: reasoning,
       totalTokens,
-      estimatedCostUsd: Math.round(costUsd * 100) / 100,
+      // Nothing priced means the cost is unknown, not $0.
+      estimatedCostUsd:
+        hasUnpricedModel && costUsd === 0
+          ? null
+          : Math.round(costUsd * 100) / 100,
       costConfidence: hasUnpricedModel ? "partial" : "estimated",
       sessionCount: sessions.size,
       activeDays: activeDates.size,
